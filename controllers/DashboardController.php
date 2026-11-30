@@ -66,6 +66,10 @@ class DashboardController {
         session_start();
         isAuth();
         $usuario = Usuario::find($_SESSION['id']);
+        if (!$usuario) {
+            header('Location: /login');
+            exit;
+        }
         $alertas = [];
 
         if($_SERVER['REQUEST_METHOD'] === 'POST'){
@@ -92,6 +96,53 @@ class DashboardController {
             'titulo' => 'Perfil',
             'alertas'=> $alertas,
             'usuario' => $usuario,
+        ]);
+    }
+
+    public static function cambiar_password(Router $router){
+        session_start();
+        isAuth();
+        $usuario = Usuario::find($_SESSION['id']);
+        if (!$usuario) {
+            header('Location: /login');
+            exit;
+        }
+        $alertas = [];
+
+        if($_SERVER['REQUEST_METHOD'] === 'POST'){
+            /** @var Usuario $usuario */
+            $usuario = Usuario::find($_SESSION['id']);
+            $usuario->sincronizar($_POST);
+            $alertas = $usuario->nuevo_password();
+
+            if(empty($alertas)){
+                $resultado = $usuario->comprobarPassword();
+
+                if(!$resultado){
+                    Usuario::setAlerta('error','El password no coincide');
+                }
+
+                else{
+                    $usuario->password = $usuario->password_nuevo;
+                    unset($usuario->password_nuevo);
+                    unset($usuario->password_actual);
+                    $usuario->hashPassword();
+                    $resultado = $usuario->guardar();
+
+                    if($resultado){
+                        Usuario::setAlerta('exito','Password cambiado correctamente');
+                    }
+                }
+                
+                $alertas = $usuario->getAlertas();
+                //header('Location: /proyecto?id=' . $proyecto->url);
+            }
+        }
+
+        $router->render('dashboard/cambiar-password',[
+            'titulo' => 'Cambiar password',
+            'alertas'=> $alertas,
+            
         ]);
     }
 }
