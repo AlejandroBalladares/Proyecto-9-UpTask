@@ -2,7 +2,6 @@
 
 namespace Controllers;
 
-use Classes\Email;
 use Model\Usuario;
 use MVC\Router;
 use Model\Proyecto;
@@ -66,8 +65,33 @@ class DashboardController {
     public static function perfil(Router $router){
         session_start();
         isAuth();
+        $usuario = Usuario::find($_SESSION['id']);
+        $alertas = [];
+
+        if($_SERVER['REQUEST_METHOD'] === 'POST'){
+            /** @var Usuario $usuario */
+            $usuario->sincronizar($_POST);
+            $alertas = $usuario->validar_perfil();
+            if(empty($alertas)){
+                $existeUsuario = Usuario::where('email', $usuario->email);
+                if($existeUsuario && $usuario->id !== $existeUsuario->id){
+                    Usuario::setAlerta('error','El mail ya está registrado');
+                }
+                else{
+                    $usuario->guardar();
+                    $_SESSION['nombre'] = $usuario->nombre;
+                    Usuario::setAlerta('exito','Guardado correctamente');
+                }
+                
+                $alertas = $usuario->getAlertas();
+                //header('Location: /proyecto?id=' . $proyecto->url);
+            }
+        }
+
         $router->render('dashboard/perfil',[
             'titulo' => 'Perfil',
+            'alertas'=> $alertas,
+            'usuario' => $usuario,
         ]);
     }
 }
